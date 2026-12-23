@@ -96,10 +96,7 @@ def descargar_contenido_async(url, tipo, download_id, zip_option=None):
                         "progress": progress
                     }
         elif d['status'] == 'finished':
-            # Cuando un archivo se completa, guardar su ruta
-            filename = d.get('filename')
-            if filename:
-                downloaded_files.append(filename)
+            if d.get('filename'):
                 current_track += 1
                 
             if tipo == 'playlist' and total_tracks > 1:
@@ -128,6 +125,8 @@ def descargar_contenido_async(url, tipo, download_id, zip_option=None):
                 'default': os.path.join('descargas', '%(title)s.%(ext)s')
             },
             'progress_hooks': [progress_hook],
+            # Ruta final, después de convertir a FLAC (el hook de progreso da el archivo ya borrado)
+            'post_hooks': [downloaded_files.append],
             'noplaylist': tipo != 'playlist',
             'quiet': True,
             'no_warnings': True,
