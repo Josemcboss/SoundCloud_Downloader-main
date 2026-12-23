@@ -71,6 +71,15 @@
                                 <option value="playlist">📋 Playlist completa</option>
                             </select>
                         </div>
+                        <div class="col-md-6">
+                            <label for="format" class="form-label">
+                                <i class="fas fa-file-audio me-2"></i>Formato
+                            </label>
+                            <select class="form-select" id="format" {% if not ffmpeg_installed %}disabled{% endif %}>
+                                <option value="flac">FLAC (archivo grande)</option>
+                                <option value="mp3" {% if not ffmpeg_installed %}selected{% endif %}>MP3 (archivo pequeño)</option>
+                            </select>
+                        </div>
                         <div class="col-md-6" id="playlistOptions" style="display: none;">
                             <label for="playlistMode" class="form-label">
                                 <i class="fas fa-cog me-2"></i>Modo de playlist
@@ -180,7 +189,7 @@
                         <i class="fas fa-music fa-2x"></i>
                     </div>
                     <h6 class="fw-semibold">Alta Calidad</h6>
-                    <small class="text-muted">FLAC o MP3 según disponibilidad</small>
+                    <small class="text-muted">FLAC o MP3, a tu elección</small>
                 </div>
                 <div class="col-md-4 mb-3">
                     <div class="text-success mb-2">
@@ -551,7 +560,8 @@
                 body: JSON.stringify({
                     url: url,
                     type: type,
-                    zipOption: zipOption
+                    zipOption: zipOption,
+                    format: document.getElementById('format').value
                 })
             });
 
