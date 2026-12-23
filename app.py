@@ -69,7 +69,7 @@ def zip_playlist_files(playlist_folder, zip_name):
         print(f"Error al crear ZIP: {e}")
         return None
 
-def descargar_contenido_async(url, tipo, download_id, zip_option=None):
+def descargar_contenido_async(url, tipo, download_id, zip_option=None, formato='flac'):
     """Función para descargar en segundo plano usando yt-dlp."""
     downloaded_files = [] # Para almacenar rutas de archivos
     current_track = 0
@@ -136,7 +136,8 @@ def descargar_contenido_async(url, tipo, download_id, zip_option=None):
         if ffmpeg_available:
             ydl_opts['postprocessors'] = [{
                 'key': 'FFmpegExtractAudio',
-                'preferredcodec': 'flac',
+                'preferredcodec': formato,
+                'preferredquality': '320',  # solo afecta a MP3
             }]
         else:
             # Sin FFmpeg, descargar el mejor formato disponible (generalmente MP3)
@@ -198,7 +199,7 @@ def descargar_contenido_async(url, tipo, download_id, zip_option=None):
         download_status[download_id] = "completed"
         
         # Mensaje personalizado según el tipo de descarga
-        format_info = "FLAC" if ffmpeg_available else "MP3"
+        format_info = formato.upper() if ffmpeg_available else "MP3"
         
         if tipo == 'playlist':
             if zip_option == 'zip':
@@ -230,6 +231,7 @@ def download():
     url = data.get('url', '').strip()
     tipo = data.get('type', 'single')
     zip_option = data.get('zipOption', 'separate')
+    formato = 'mp3' if data.get('format') == 'mp3' else 'flac'
 
     if not url or 'soundcloud.com' not in url:
         return jsonify({'success': False, 'message': 'URL de SoundCloud inválida'})
@@ -248,7 +250,7 @@ def download():
     
     thread = threading.Thread(
         target=descargar_contenido_async,
-        args=(url, tipo, download_id, zip_option)
+        args=(url, tipo, download_id, zip_option, formato)
     )
     thread.daemon = True
     thread.start()
