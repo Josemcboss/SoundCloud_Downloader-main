@@ -612,6 +612,9 @@
 
                 if (data.status === 'completed') {
                     handleDownloadComplete();
+                    if (data.progress.status.includes('omitidas')) {
+                        showAlert(data.progress.status, 'error');
+                    }
                 } else if (data.status === 'error') {
                     handleDownloadError(data.progress.status);
                 }
