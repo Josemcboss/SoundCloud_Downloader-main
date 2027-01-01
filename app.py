@@ -58,6 +58,8 @@ def zip_playlist_files(playlist_folder, zip_name):
         with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zipf:
             for root, _, files in os.walk(playlist_folder):
                 for file in files:
+                    if '.part' in file or file.endswith('.ytdl'):  # restos de canciones omitidas
+                        continue
                     file_path = os.path.join(root, file)
                     zipf.write(file_path, file) # Añadir solo el archivo, no la ruta completa
         
@@ -128,6 +130,8 @@ def descargar_contenido_async(url, tipo, download_id, zip_option=None, formato='
             # Ruta final, después de convertir a FLAC (el hook de progreso da el archivo ya borrado)
             'post_hooks': [downloaded_files.append],
             'noplaylist': tipo != 'playlist',
+            # En playlists, una canción no disponible (p. ej. con DRM) se omite
+            'ignoreerrors': tipo == 'playlist',
             'quiet': True,
             'no_warnings': True,
         }
@@ -176,6 +180,10 @@ def descargar_contenido_async(url, tipo, download_id, zip_option=None, formato='
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             ydl.download([url])
 
+        omitidas = total_tracks - len(downloaded_files) if tipo == 'playlist' else 0
+        if tipo == 'playlist' and not downloaded_files:
+            raise Exception("No se pudo descargar ninguna canción (protegidas con DRM o no disponibles)")
+
         # Procesar resultados según el tipo de descarga
         if tipo == 'playlist':
             if zip_option == 'zip':
@@ -208,12 +216,18 @@ def descargar_contenido_async(url, tipo, download_id, zip_option=None, formato='
                 status_message = f"¡{len(downloaded_files)} canciones en {format_info} listas para descarga automática individual!"
         else:
             status_message = f"¡Canción en {format_info} lista para descarga automática!"
+
+        if omitidas > 0:
+            status_message += f" ({omitidas} omitidas por DRM o no disponibles)"
             
         download_progress[download_id] = {"status": status_message, "progress": 100}
 
     except Exception as e:
         download_status[download_id] = "error"
-        download_progress[download_id] = {"status": f"Error: {str(e)}", "progress": 0}
+        mensaje = str(e)
+        if 'DRM protected' in mensaje:
+            mensaje = "Esta canción tiene protección DRM y no se puede descargar"
+        download_progress[download_id] = {"status": f"Error: {mensaje}", "progress": 0}
         if download_id in download_results:
             del download_results[download_id] # Limpiar en caso de error
 
@@ -291,6 +305,29 @@ def api_downloads():
     files.sort(key=lambda x: x['modified'], reverse=True)
     
     return jsonify({'files': files})
+
+@app.route('/api/clear_downloads', methods=['POST'])
+def clear_downloads():
+    """Borrar todo lo que hay en la carpeta descargas"""
+    # Exigir JSON impide que otra página web dispare el borrado sin permiso del navegador
+    if not request.is_json:
+        return jsonify({'success': False, 'message': 'Solicitud inválida'}), 400
+    if 'downloading' in download_status.values():
+        return jsonify({'success': False, 'message': 'Espera a que termine la descarga en curso'}), 409
+
+    failed = 0
+    for entry in os.scandir('descargas'):
+        try:
+            if entry.is_dir(follow_symlinks=False):
+                shutil.rmtree(entry.path)
+            else:
+                os.remove(entry.path)
+        except OSError:
+            failed += 1
+
+    if failed:
+        return jsonify({'success': False, 'message': f'No se pudieron borrar {failed} elementos (¿están abiertos?)'}), 500
+    return jsonify({'success': True, 'message': 'Descargas eliminadas'})
 
 @app.route('/download_file/<path:filename>')
 def download_file(filename):
