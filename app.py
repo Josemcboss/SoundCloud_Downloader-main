@@ -292,6 +292,29 @@ def api_downloads():
     
     return jsonify({'files': files})
 
+@app.route('/api/clear_downloads', methods=['POST'])
+def clear_downloads():
+    """Borrar todo lo que hay en la carpeta descargas"""
+    # Exigir JSON impide que otra página web dispare el borrado sin permiso del navegador
+    if not request.is_json:
+        return jsonify({'success': False, 'message': 'Solicitud inválida'}), 400
+    if 'downloading' in download_status.values():
+        return jsonify({'success': False, 'message': 'Espera a que termine la descarga en curso'}), 409
+
+    failed = 0
+    for entry in os.scandir('descargas'):
+        try:
+            if entry.is_dir(follow_symlinks=False):
+                shutil.rmtree(entry.path)
+            else:
+                os.remove(entry.path)
+        except OSError:
+            failed += 1
+
+    if failed:
+        return jsonify({'success': False, 'message': f'No se pudieron borrar {failed} elementos (¿están abiertos?)'}), 500
+    return jsonify({'success': True, 'message': 'Descargas eliminadas'})
+
 @app.route('/download_file/<path:filename>')
 def download_file(filename):
     """Descargar archivo individual"""
